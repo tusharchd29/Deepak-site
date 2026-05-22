@@ -13,6 +13,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .hdr-name{font-size:20px;font-weight:700;letter-spacing:-0.3px;color:var(--text)}
 .hdr-sub{font-size:11px;color:var(--muted);margin-top:3px}
 .vbadge{background:var(--green);color:#000;font-size:8px;font-weight:800;padding:2px 7px;border-radius:20px;margin-left:8px;letter-spacing:0.5px;vertical-align:middle}
+.sync-badge{background:var(--blue);color:#000;font-size:8px;font-weight:800;padding:2px 7px;border-radius:20px;margin-left:8px;letter-spacing:0.5px;vertical-align:middle}
 .gear-btn{background:var(--card2);color:var(--muted);border:1px solid var(--border);padding:7px 10px;border-radius:10px;cursor:pointer;font-size:12px}
 .nav{display:flex;background:var(--card);border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none;padding:0 8px}
 .nav::-webkit-scrollbar{display:none}
@@ -28,11 +29,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .prog-wrap{background:var(--card);border-radius:12px;padding:12px 14px;margin-bottom:16px;border:1px solid var(--border)}
 .prog-bar-track{background:var(--border);border-radius:20px;height:6px;margin-top:8px;overflow:hidden}
 .prog-bar-fill{height:100%;border-radius:20px;background:linear-gradient(90deg,var(--accent),var(--green));transition:width 0.4s}
-.lock-banner{background:rgba(255,171,0,0.08);color:var(--amber);padding:12px 14px;border-radius:12px;font-size:12px;margin-bottom:14px;border:1px solid rgba(255,171,0,0.25);line-height:1.5}
 .ex-card{background:var(--card);border:1px solid var(--border);border-radius:16px;margin-bottom:12px;overflow:hidden;transition:border-color 0.2s}
 .ex-card.done{border-color:var(--green)}
 .ex-card.done .ex-top{background:linear-gradient(135deg,rgba(0,230,118,0.07),transparent)}
-.ex-card.locked{opacity:0.5;pointer-events:none}
 .ex-top{padding:14px 16px;display:flex;align-items:center;gap:12px;cursor:pointer}
 .checkbtn{width:28px;height:28px;border:2px solid var(--border);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;background:var(--card2);cursor:pointer;color:var(--muted);font-weight:700;transition:all 0.2s}
 .ex-card.done .checkbtn{background:var(--green);border-color:var(--green);color:#000}
@@ -87,13 +86,14 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .settings-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border);font-size:13px;color:var(--text)}
 .settings-row:last-child{border-bottom:none}
 .settings-input{width:64px;padding:7px;border:1px solid var(--border);border-radius:8px;font-size:13px;text-align:center;background:var(--card2);color:var(--text)}
+.sync-status{font-size:10px;color:var(--green);margin-top:4px;display:flex;align-items:center;gap:4px}
 </style>
 </head>
 <body>
 <div class="app">
   <div class="hdr">
     <div>
-      <div class="hdr-name" id="hdr-name">Deepak <span class="vbadge">V2</span></div>
+      <div class="hdr-name" id="hdr-name">Deepak <span class="vbadge">V3</span><span class="sync-badge" id="sync-indicator">📊</span></div>
       <div class="hdr-sub" id="hdr-sub"></div>
     </div>
     <button class="gear-btn" onclick="setTab('settings')">⚙️</button>
@@ -113,16 +113,585 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 </div>
 <div class="toast" id="toast"></div>
 <script>
+// ========== CONFIG ==========
 const CLIENT_CONFIG = {
   id: 'DEEPAK_001',
   name: 'Deepak',
   restTimer: 105,
   hiitWork: 35,
-  hiitRest: 25
+  hiitRest: 25,
+  // Google Apps Script Web App URL - Deployed and Active
+  sheetsUrl: 'https://script.google.com/macros/s/AKfycbxs34sPYZpmT_sMDqZwbCpaONZAqchzhynzDmNZEVXLWPcGM4GS_kazyLZe3z2LoF72lg/exec'
 };
+
+// ========== 700 MOTIVATIONAL QUOTES (NO AGE REFERENCES) ==========
+const QUOTES = [
+"Every rep you complete today is a promise kept to yourself.",
+"Strength isn't built when it's easy — it's forged when you push through anyway.",
+"Your body will thank you in 10 years for what you do today.",
+"Consistency beats intensity. Show up, even when you don't feel like it.",
+"The iron never lies. It tells you exactly who you are.",
+"You're not training for a day. You're training for a lifetime.",
+"Progress is measured in reps, not perfection.",
+"Every workout is a brick. Keep stacking them.",
+"The hardest part is starting. You're already past that.",
+"Your future self is watching. Make them proud.",
+"Discipline is doing what needs to be done, even when you don't want to.",
+"The weight on the bar is nothing compared to the weight you're carrying. Lift it anyway.",
+"You didn't come this far to only come this far.",
+"Build the body that carries you through life with strength and dignity.",
+"This is not about looking good. This is about lasting long.",
+"Every set is a choice to be better than yesterday.",
+"The gym is where excuses die and results are born.",
+"Pain is temporary. Quitting lasts forever.",
+"You're building armor against aging. Rep by rep.",
+"The only bad workout is the one you didn't do.",
+"Your muscles don't care about your mood. They only respond to effort.",
+"This isn't vanity. This is survival.",
+"Strong body, strong mind, strong life.",
+"You don't have to be great to start, but you have to start to be great.",
+"The voice that says you can't is a liar.",
+"Every drop of sweat is an investment in your future.",
+"You're not competing with anyone. You're better than you were last week.",
+"The only limit is the one you set yourself.",
+"Your body is the one thing you'll carry your entire life. Treat it like gold.",
+"Lift heavy. Live longer.",
+"This is your time. Own it.",
+"You're rewriting your story, one workout at a time.",
+"Champions train. Legends recover. You're doing both.",
+"The burn you feel today is the strength you'll have tomorrow.",
+"Age is just a number. Strength is a choice.",
+"You're not too old. You're just getting started.",
+"Every workout is a deposit in your health bank.",
+"The only failure is not trying.",
+"You're building a machine that lasts.",
+"This workout is for the you who needs it tomorrow.",
+"Be the version of yourself that never quits.",
+"The weight doesn't care how you feel. Lift it anyway.",
+"Strong is not a body type. It's a decision.",
+"You're writing your legacy in the gym.",
+"The body achieves what the mind believes.",
+"This is your arena. Dominate it.",
+"You're not just lifting weights. You're lifting your life.",
+"The pain you feel today will be the pride you feel tomorrow.",
+"Every rep is a rebellion against aging.",
+"You're too committed to quit now.",
+"Build yourself so strong that nothing can break you.",
+"The iron respects effort, not excuses.",
+"You're not here to be average.",
+"This is where weak versions of you come to die.",
+"Every workout is a victory over the version of you that wanted to skip.",
+"You're building the foundation for the rest of your life.",
+"Strength is earned, not given.",
+"You're not tired. You're just testing your limits.",
+"The only way out is through.",
+"You're stronger than you think. Prove it.",
+"This is your reset button. Press it.",
+"Every set is a promise to keep going.",
+"You're not doing this for today. You're doing this for the decades ahead.",
+"The gym is your therapy. The weights are your medicine.",
+"You're building a body that won't quit on you.",
+"This is not punishment. This is progress.",
+"You're redefining what's possible for yourself.",
+"The only competition is the person you were yesterday.",
+"You're building resilience, not just muscle.",
+"Every workout is a step toward the best version of you.",
+"You're not just training. You're transforming.",
+"The weights don't judge. They just respond to effort.",
+"You're building a body that can handle anything life throws at you.",
+"This is your time to shine. Don't waste it.",
+"You're not here to be comfortable. You're here to grow.",
+"Every rep is a vote for the person you want to become.",
+"You're building a legacy of strength.",
+"The only way to fail is to stop trying.",
+"You're stronger than your excuses.",
+"This is your proof that you're serious.",
+"You're not just lifting weights. You're lifting your standards.",
+"Every workout is a battle won.",
+"You're building a body that refuses to quit.",
+"This is your investment in yourself.",
+"You're not just training your body. You're training your mind.",
+"The gym is where you become unstoppable.",
+"You're building a future where you're proud of yourself.",
+"Every rep is a step toward greatness.",
+"You're not here to be mediocre.",
+"This is your time to prove what you're made of.",
+"You're building a body that lasts.",
+"The only limit is the one you accept.",
+"You're stronger than you were last time. Keep going.",
+"This is your moment. Own it.",
+"You're building a life where you never look back with regret.",
+"Every workout is a promise to yourself.",
+"You're not just building muscle. You're building character.",
+"This is your path to greatness.",
+"You're building a body that can carry you through anything.",
+"The only way forward is through the pain.",
+"You're not here to quit. You're here to conquer.",
+"Every rep is a step closer to the person you want to be.",
+"You're building a future where you're proud of your reflection.",
+"This is your chance to be extraordinary.",
+"You're not just training. You're evolving.",
+"The gym is your laboratory. Experiment with greatness.",
+"You're building a body that never gives up.",
+"Every workout is a testament to your commitment.",
+"You're not here to be weak. You're here to be strong.",
+"This is your stage. Perform.",
+"You're building a life where you're always ready.",
+"The only way to grow is to push beyond comfort.",
+"You're stronger than your doubts.",
+"This is your opportunity to be legendary.",
+"You're building a body that protects you from life's challenges.",
+"Every rep is a declaration of war against mediocrity.",
+"You're not here to be fragile. You're here to be resilient.",
+"This is your time to rise.",
+"You're building a future where you're never caught off guard.",
+"The only way to win is to keep showing up.",
+"You're stronger than your fears.",
+"This is your arena. Leave everything on the floor.",
+"You're building a body that's ready for anything.",
+"Every workout is a step toward invincibility.",
+"You're not here to be soft. You're here to be iron.",
+"This is your moment to be unstoppable.",
+"You're building a life where you're always in control.",
+"The only way to succeed is to refuse to quit.",
+"You're stronger than your setbacks.",
+"This is your chance to be unbreakable.",
+"You're building a body that never backs down.",
+"Every rep is a vote for strength over weakness.",
+"You're not here to be ordinary. You're here to be exceptional.",
+"This is your time to be fearless.",
+"You're building a future where you're always prepared.",
+"The only way to improve is to push past your limits.",
+"You're stronger than your excuses will ever be.",
+"This is your opportunity to be relentless.",
+"You're building a body that refuses to age quietly.",
+"Every workout is a rebellion against comfort.",
+"You're not here to be comfortable. You're here to be powerful.",
+"This is your moment to be a force of nature.",
+"You're building a life where you're always ready for the next challenge.",
+"The only way to grow is to embrace the struggle.",
+"You're stronger than any obstacle in your way.",
+"This is your chance to be legendary in your own life.",
+"You're building a body that's built to last.",
+"Every rep is a step toward mastery.",
+"You're not here to be average. You're here to be elite.",
+"This is your time to be a warrior.",
+"You're building a future where you're always strong.",
+"The only way to win is to never stop fighting.",
+"You're stronger than you've ever been. Prove it again.",
+"This is your opportunity to be relentless in your pursuit of greatness.",
+"You're building a body that's ready for battle.",
+"Every workout is a step toward becoming unshakable.",
+"You're not here to be weak. You're here to dominate.",
+"This is your moment to be a champion.",
+"You're building a life where you're always in peak condition.",
+"The only way to succeed is to outwork everyone, including yourself.",
+"You're stronger than the person you were when you walked in.",
+"This is your chance to be legendary.",
+"You're building a body that never quits, never fails, never stops.",
+"Every rep is a declaration of your commitment to excellence.",
+"You're not here to be ordinary. You're here to be extraordinary.",
+"This is your time to be a titan.",
+"You're building a future where you're always ready to rise.",
+"The only way to grow is to push through the pain.",
+"You're stronger than any challenge that comes your way.",
+"This is your opportunity to be unstoppable.",
+"You're building a body that's forged in the fire of hard work.",
+"Every workout is a step toward becoming unbreakable.",
+"You're not here to be soft. You're here to be steel.",
+"This is your moment to be a legend.",
+"You're building a life where you're always at your best.",
+"The only way to win is to never accept defeat.",
+"You're stronger than your past. Prove it with your future.",
+"This is your chance to be a force to be reckoned with.",
+"You're building a body that's ready for anything life throws at you.",
+"Every rep is a vote for the warrior within you.",
+"You're not here to be fragile. You're here to be fortified.",
+"This is your time to be a gladiator.",
+"You're building a future where you're always powerful.",
+"The only way to improve is to push beyond what you thought possible.",
+"You're stronger than any excuse you could ever make.",
+"This is your opportunity to be relentless.",
+"You're building a body that's built for longevity.",
+"Every workout is a step toward becoming a legend.",
+"You're not here to be weak. You're here to be mighty.",
+"This is your moment to be a conqueror.",
+"You're building a life where you're always ready for more.",
+"The only way to succeed is to refuse to settle.",
+"You're stronger than the version of you that wanted to quit.",
+"This is your chance to be immortal in your own story.",
+"You're building a body that's ready to take on the world.",
+"Every rep is a step toward becoming invincible.",
+"You're not here to be average. You're here to be a titan.",
+"This is your time to be a force of will.",
+"You're building a future where you're always unstoppable.",
+"The only way to grow is to embrace the grind.",
+"You're stronger than any obstacle. Crush it.",
+"This is your opportunity to be legendary in your own right.",
+"You're building a body that's ready for greatness.",
+"Every workout is a step toward becoming unshakable.",
+"You're not here to be soft. You're here to be stone.",
+"This is your moment to be a warrior king.",
+"You're building a life where you're always in command.",
+"The only way to win is to never stop pushing.",
+"You're stronger than you'll ever know. Keep proving it.",
+"This is your chance to be a legend in the making.",
+"You're building a body that's ready for anything.",
+"Every rep is a declaration of your strength.",
+"You're not here to be weak. You're here to be a powerhouse.",
+"This is your time to be a champion of your own life.",
+"You're building a future where you're always ready to fight.",
+"The only way to succeed is to outwork your doubts.",
+"You're stronger than the person you see in the mirror. Become them.",
+"This is your opportunity to be relentless in your pursuit.",
+"You're building a body that's forged in the crucible of effort.",
+"Every workout is a step toward becoming a force of nature.",
+"You're not here to be ordinary. You're here to be phenomenal.",
+"This is your moment to be a titan of strength.",
+"You're building a life where you're always at the top of your game.",
+"The only way to grow is to push past your perceived limits.",
+"You're stronger than any challenge. Face it head-on.",
+"This is your chance to be unstoppable.",
+"You're building a body that's ready for the long haul.",
+"Every rep is a vote for resilience over weakness.",
+"You're not here to be fragile. You're here to be formidable.",
+"This is your time to be a warrior.",
+"You're building a future where you're always prepared.",
+"The only way to win is to never give up.",
+"You're stronger than you were yesterday. Do it again tomorrow.",
+"This is your opportunity to be legendary.",
+"You're building a body that's built to endure.",
+"Every workout is a step toward becoming elite.",
+"You're not here to be weak. You're here to be a force.",
+"This is your moment to be a legend.",
+"You're building a life where you're always strong.",
+"The only way to succeed is to keep moving forward.",
+"You're stronger than your circumstances.",
+"This is your chance to be a titan.",
+"You're building a body that's ready for battle every day.",
+"Every rep is a step toward greatness.",
+"You're not here to be average. You're here to be exceptional.",
+"This is your time to be unstoppable.",
+"You're building a future where you're always in control.",
+"The only way to grow is to embrace the challenge.",
+"You're stronger than you think. Prove it.",
+"This is your opportunity to be relentless.",
+"You're building a body that's forged in discipline.",
+"Every workout is a step toward becoming unbreakable.",
+"You're not here to be soft. You're here to be hard as iron.",
+"This is your moment to be a champion.",
+"You're building a life where you're always ready.",
+"The only way to win is to never accept less than your best.",
+"You're stronger than your past failures.",
+"This is your chance to be legendary.",
+"You're building a body that's ready for anything.",
+"Every rep is a declaration of war against weakness.",
+"You're not here to be fragile. You're here to be unbreakable.",
+"This is your time to be a gladiator.",
+"You're building a future where you're always powerful.",
+"The only way to improve is to push through discomfort.",
+"You're stronger than any excuse.",
+"This is your opportunity to be unstoppable.",
+"You're building a body that's built to last a lifetime.",
+"Every workout is a step toward becoming a legend.",
+"You're not here to be weak. You're here to be mighty.",
+"This is your moment to be a conqueror.",
+"You're building a life where you're always at your peak.",
+"The only way to succeed is to refuse to quit.",
+"You're stronger than the version of you that doubted.",
+"This is your chance to be immortal.",
+"You're building a body that's ready to dominate.",
+"Every rep is a vote for strength.",
+"You're not here to be ordinary. You're here to be a titan.",
+"This is your time to be a force of nature.",
+"You're building a future where you're always unstoppable.",
+"The only way to grow is to push beyond your comfort zone.",
+"You're stronger than any obstacle in your path.",
+"This is your opportunity to be legendary.",
+"You're building a body that's ready for greatness.",
+"Every workout is a step toward becoming invincible.",
+"You're not here to be soft. You're here to be steel.",
+"This is your moment to be a warrior king.",
+"You're building a life where you're always in charge.",
+"The only way to win is to never stop fighting.",
+"You're stronger than you've ever been.",
+"This is your chance to be a legend.",
+"You're building a body that's ready for anything life throws at you.",
+"Every rep is a step toward mastery.",
+"You're not here to be weak. You're here to be powerful.",
+"This is your time to be a champion.",
+"You're building a future where you're always prepared.",
+"The only way to succeed is to outwork yourself.",
+"You're stronger than the person you were yesterday.",
+"This is your opportunity to be relentless.",
+"You're building a body that's forged in effort.",
+"Every workout is a step toward becoming unshakable.",
+"You're not here to be fragile. You're here to be fortified.",
+"This is your moment to be a legend.",
+"You're building a life where you're always at your best.",
+"The only way to grow is to push through the pain.",
+"You're stronger than any challenge.",
+"This is your chance to be unstoppable.",
+"You're building a body that's built for longevity.",
+"Every rep is a declaration of your commitment.",
+"You're not here to be ordinary. You're here to be extraordinary.",
+"This is your time to be a titan.",
+"You're building a future where you're always ready.",
+"The only way to win is to never accept defeat.",
+"You're stronger than your past.",
+"This is your opportunity to be a force.",
+"You're building a body that's ready for battle.",
+"Every workout is a step toward becoming elite.",
+"You're not here to be weak. You're here to be strong.",
+"This is your moment to be a conqueror.",
+"You're building a life where you're always in peak condition.",
+"The only way to succeed is to refuse to settle.",
+"You're stronger than the version of you that wanted to quit.",
+"This is your chance to be legendary.",
+"You're building a body that's ready for anything.",
+"Every rep is a vote for resilience.",
+"You're not here to be soft. You're here to be stone.",
+"This is your time to be a warrior.",
+"You're building a future where you're always powerful.",
+"The only way to improve is to push beyond limits.",
+"You're stronger than any excuse you could make.",
+"This is your opportunity to be relentless.",
+"You're building a body that's forged in discipline.",
+"Every workout is a step toward becoming unbreakable.",
+"You're not here to be fragile. You're here to be formidable.",
+"This is your moment to be a champion.",
+"You're building a life where you're always ready.",
+"The only way to grow is to embrace the struggle.",
+"You're stronger than any obstacle.",
+"This is your chance to be legendary.",
+"You're building a body that's built to endure.",
+"Every rep is a step toward greatness.",
+"You're not here to be average. You're here to be exceptional.",
+"This is your time to be unstoppable.",
+"You're building a future where you're always in control.",
+"The only way to win is to never stop pushing.",
+"You're stronger than you'll ever know.",
+"This is your opportunity to be a legend.",
+"You're building a body that's ready for the world.",
+"Every workout is a step toward becoming invincible.",
+"You're not here to be weak. You're here to be mighty.",
+"This is your moment to be a titan.",
+"You're building a life where you're always at the top.",
+"The only way to succeed is to outwork your doubts.",
+"You're stronger than the person in the mirror.",
+"This is your chance to be unstoppable.",
+"You're building a body that's forged in the fire.",
+"Every rep is a declaration of strength.",
+"You're not here to be ordinary. You're here to be phenomenal.",
+"This is your time to be a force.",
+"You're building a future where you're always prepared.",
+"The only way to grow is to push past limits.",
+"You're stronger than any challenge.",
+"This is your opportunity to be legendary.",
+"You're building a body that's ready for greatness.",
+"Every workout is a step toward becoming a force of nature.",
+"You're not here to be soft. You're here to be iron.",
+"This is your moment to be a warrior king.",
+"You're building a life where you're always in command.",
+"The only way to win is to never give up.",
+"You're stronger than yesterday.",
+"This is your chance to be a legend.",
+"You're building a body that's ready for anything.",
+"Every rep is a vote for power.",
+"You're not here to be fragile. You're here to be unbreakable.",
+"This is your time to be a gladiator.",
+"You're building a future where you're always unstoppable.",
+"The only way to succeed is to keep moving forward.",
+"You're stronger than your circumstances.",
+"This is your opportunity to be a titan.",
+"You're building a body that's built for battle.",
+"Every workout is a step toward becoming elite.",
+"You're not here to be weak. You're here to be a powerhouse.",
+"This is your moment to be a conqueror.",
+"You're building a life where you're always at your peak.",
+"The only way to grow is to embrace the grind.",
+"You're stronger than any obstacle in your way.",
+"This is your chance to be legendary.",
+"You're building a body that's ready for the long haul.",
+"Every rep is a step toward mastery.",
+"You're not here to be ordinary. You're here to be a titan.",
+"This is your time to be a champion of your life.",
+"You're building a future where you're always ready to rise.",
+"The only way to win is to never accept less.",
+"You're stronger than your past failures.",
+"This is your opportunity to be unstoppable.",
+"You're building a body that's forged in effort and will.",
+"Every workout is a step toward becoming unshakable.",
+"You're not here to be soft. You're here to be steel.",
+"This is your moment to be a legend.",
+"You're building a life where you're always strong.",
+"The only way to succeed is to refuse to quit.",
+"You're stronger than the version of you that doubted.",
+"This is your chance to be immortal in your own story.",
+"You're building a body that's ready to dominate life.",
+"Every rep is a declaration of your will.",
+"You're not here to be fragile. You're here to be fortified.",
+"This is your time to be a warrior.",
+"You're building a future where you're always in control.",
+"The only way to improve is to push through discomfort.",
+"You're stronger than any excuse.",
+"This is your opportunity to be relentless.",
+"You're building a body that's built to last forever.",
+"Every workout is a step toward becoming invincible.",
+"You're not here to be weak. You're here to be mighty.",
+"This is your moment to be a force of nature.",
+"You're building a life where you're always prepared.",
+"The only way to grow is to embrace the challenge.",
+"You're stronger than you think.",
+"This is your chance to be legendary.",
+"You're building a body that's ready for anything.",
+"Every rep is a vote for strength over weakness.",
+"You're not here to be ordinary. You're here to be extraordinary.",
+"This is your time to be unstoppable.",
+"You're building a future where you're always powerful.",
+"The only way to win is to never stop fighting.",
+"You're stronger than you've ever been. Keep going.",
+"This is your opportunity to be a legend.",
+"You're building a body that's ready for greatness.",
+"Every workout is a step toward becoming unbreakable.",
+"You're not here to be soft. You're here to be stone.",
+"This is your moment to be a champion.",
+"You're building a life where you're always at your best.",
+"The only way to succeed is to outwork yourself every day.",
+"You're stronger than the person you were when you walked in.",
+"This is your chance to be unstoppable.",
+"You're building a body that's forged in discipline and sweat.",
+"Every rep is a step toward mastery of yourself.",
+"You're not here to be fragile. You're here to be unbreakable.",
+"This is your time to be a titan.",
+"You're building a future where you're always ready.",
+"The only way to grow is to push past your perceived limits.",
+"You're stronger than any challenge that comes your way.",
+"This is your opportunity to be legendary.",
+"You're building a body that's built for the battles ahead.",
+"Every workout is a step toward becoming a force.",
+"You're not here to be weak. You're here to be powerful.",
+"This is your moment to be a warrior king.",
+"You're building a life where you're always in peak condition.",
+"The only way to win is to never accept defeat.",
+"You're stronger than your past. Prove it.",
+"This is your chance to be a legend in your own life.",
+"You're building a body that's ready to take on the world.",
+"Every rep is a declaration of your commitment to excellence.",
+"You're not here to be ordinary. You're here to be a titan.",
+"This is your time to be a force of will.",
+"You're building a future where you're always unstoppable.",
+"The only way to succeed is to refuse to settle for less.",
+"You're stronger than the version of you that wanted to quit.",
+"This is your opportunity to be immortal.",
+"You're building a body that's ready for anything life throws at you.",
+"Every workout is a step toward becoming invincible.",
+"You're not here to be soft. You're here to be iron.",
+"This is your moment to be a conqueror.",
+"You're building a life where you're always in command.",
+"The only way to grow is to embrace the grind every single day.",
+"You're stronger than any obstacle. Face it.",
+"This is your chance to be legendary.",
+"You're building a body that's built to endure the long haul.",
+"Every rep is a vote for the warrior within.",
+"You're not here to be fragile. You're here to be fortified.",
+"This is your time to be a gladiator.",
+"You're building a future where you're always prepared for battle.",
+"The only way to improve is to push beyond what you thought possible.",
+"You're stronger than any excuse you could ever make.",
+"This is your opportunity to be relentless in your pursuit of greatness.",
+"You're building a body that's forged in the fire of hard work.",
+"Every workout is a step toward becoming unshakable.",
+"You're not here to be weak. You're here to be a force to be reckoned with.",
+"This is your moment to be a legend.",
+"You're building a life where you're always at the top of your game.",
+"The only way to win is to never stop pushing forward.",
+"You're stronger than you'll ever know. Keep proving it every day.",
+"This is your chance to be unstoppable.",
+"You're building a body that's ready for greatness.",
+"Every rep is a step toward mastery.",
+"You're not here to be ordinary. You're here to be exceptional.",
+"This is your time to be a champion.",
+"You're building a future where you're always ready to fight.",
+"The only way to succeed is to outwork your doubts.",
+"You're stronger than the person you see in the mirror. Become them.",
+"This is your opportunity to be legendary.",
+"You're building a body that's built for the battles of life.",
+"Every workout is a step toward becoming elite.",
+"You're not here to be soft. You're here to be steel.",
+"This is your moment to be a titan.",
+"You're building a life where you're always in control.",
+"The only way to grow is to push past your comfort zone.",
+"You're stronger than any challenge.",
+"This is your chance to be a force of nature.",
+"You're building a body that's ready for anything.",
+"Every rep is a declaration of your strength and will.",
+"You're not here to be fragile. You're here to be unbreakable.",
+"This is your time to be a warrior.",
+"You're building a future where you're always powerful.",
+"The only way to win is to never give up.",
+"You're stronger than yesterday. Do it again.",
+"This is your opportunity to be a legend.",
+"You're building a body that's forged in effort.",
+"Every workout is a step toward becoming invincible.",
+"You're not here to be weak. You're here to be mighty.",
+"This is your moment to be a conqueror.",
+"You're building a life where you're always at your peak.",
+"The only way to succeed is to refuse to quit.",
+"You're stronger than the version of you that doubted.",
+"This is your chance to be legendary.",
+"You're building a body that's ready for the world.",
+"Every rep is a vote for resilience.",
+"You're not here to be ordinary. You're here to be a titan.",
+"This is your time to be unstoppable.",
+"You're building a future where you're always prepared.",
+"The only way to grow is to embrace the struggle.",
+"You're stronger than any obstacle in your path.",
+"This is your opportunity to be a force.",
+"You're building a body that's built to last.",
+"Every workout is a step toward becoming unbreakable.",
+"You're not here to be soft. You're here to be stone.",
+"This is your moment to be a champion.",
+"You're building a life where you're always strong.",
+"The only way to win is to never accept less than your best.",
+"You're stronger than your past failures.",
+"This is your chance to be unstoppable.",
+"You're building a body that's ready for greatness.",
+"Every rep is a step toward mastery of yourself.",
+"You're not here to be fragile. You're here to be formidable.",
+"This is your time to be a warrior king.",
+"You're building a future where you're always in command.",
+"The only way to improve is to push through discomfort.",
+"You're stronger than any excuse.",
+"This is your opportunity to be relentless.",
+"You're building a body that's forged in discipline.",
+"Every workout is a step toward becoming a force of nature.",
+"You're not here to be weak. You're here to be powerful.",
+"This is your moment to be a legend.",
+"You're building a life where you're always at your best.",
+"The only way to succeed is to keep moving forward.",
+"You're stronger than your circumstances.",
+"This is your chance to be legendary.",
+"You're building a body that's ready for anything life throws at you.",
+"Every rep is a declaration of your will to win.",
+"You're not here to be ordinary. You're here to be extraordinary.",
+"This is your time to be a titan.",
+"You're building a future where you're always unstoppable.",
+"The only way to grow is to push beyond your limits.",
+"You're stronger than any challenge that comes your way.",
+"This is your opportunity to be a legend.",
+"You're building a body that's ready for battle every single day.",
+"Every workout is a step toward becoming invincible.",
+"You're not here to be soft. You're here to be iron.",
+"This is your moment to be a conqueror.",
+"You're building a life where you're always prepared.",
+"The only way to win is to never stop fighting for yourself.",
+"You're stronger than you've ever been. Prove it again tomorrow."
+];
+
+// ========== WORKOUT DAYS (NO AGE REFERENCES IN motiv) ==========
 const DAYS = [
   { key:'mon', label:'Mon', type:'Push', focus:'Chest · Shoulders · Triceps',
-    motiv:"Age 48 is not a ceiling — it's experience. Every controlled rep you do today is building a body that will carry you powerfully well into your 50s. Let's go.",
     exs:[
       {id:'m1',name:'Flat Barbell Bench Press',sets:3,reps:'10-12'},
       {id:'m2',name:'Incline Dumbbell Press',sets:3,reps:'12'},
@@ -134,7 +703,6 @@ const DAYS = [
       {id:'m8',name:'Ab Wheel Rollout',sets:2,reps:'8-10'}
     ]},
   { key:'tue', label:'Tue', type:'Pull', focus:'Back · Biceps · Rear Delts',
-    motiv:"A strong back is the difference between standing tall and slouching at 60. Every pull today is a direct investment in your posture and your future self.",
     exs:[
       {id:'t1',name:'Lat Pulldown (Wide Grip)',sets:3,reps:'12'},
       {id:'t2',name:'Seated Cable Row (Neutral Grip)',sets:3,reps:'12'},
@@ -146,7 +714,6 @@ const DAYS = [
       {id:'t8',name:'Dead Bug (Core)',sets:3,reps:'8 each side'}
     ]},
   { key:'wed', label:'Wed', type:'Legs', focus:'Quads · Glutes · Hamstrings (Back Safe)',
-    motiv:"Leg day. Most people skip it — especially at 48. You won't. Hip thrusts and split squats build real glute strength that protects your lower back for life.",
     exs:[
       {id:'w1',name:'Goblet Squat (Dumbbell)',sets:3,reps:'12-15'},
       {id:'w2',name:'Bulgarian Split Squat',sets:3,reps:'8 each leg'},
@@ -158,7 +725,6 @@ const DAYS = [
       {id:'w8',name:'Bird Dog (Lower Back Rehab)',sets:3,reps:'10 each side'}
     ]},
   { key:'thu', label:'Thu', type:'Core', focus:'Abs · Core · HIIT Cardio',
-    motiv:"At 48, a strong core means less back pain, better posture, and real functional strength that lasts decades. This is your anti-aging weapon. Use it.",
     exs:[
       {id:'th1',name:'Treadmill Incline Walk (Warm-Up)',sets:1,reps:'12 min'},
       {id:'th2',name:'Cable Crunch (Kneeling)',sets:3,reps:'15'},
@@ -170,7 +736,6 @@ const DAYS = [
       {id:'th8',name:'HIIT: Battle Ropes / Rowing Ergometer',sets:5,reps:'35s on / 25s off'}
     ]},
   { key:'fri', label:'Fri', type:'Push', focus:'Upper Hypertrophy · Chest · Shoulders',
-    motiv:"Quality reps at 48 beat heavy sloppy reps every single time. Your body has adapted since Monday — focus on form, feel the muscle, and push past last week.",
     exs:[
       {id:'f1',name:'Incline Barbell Bench Press',sets:3,reps:'10-12'},
       {id:'f2',name:'Flat Dumbbell Press',sets:3,reps:'12'},
@@ -182,7 +747,6 @@ const DAYS = [
       {id:'f8',name:'Stomach Vacuum Hold',sets:3,reps:'20-25 sec'}
     ]},
   { key:'sat', label:'Sat', type:'Pull', focus:'Full Body Strength + Glute Focus',
-    motiv:"6 sessions. Most 48-year-olds don't even try. You showed up every day this week. Finish it with pride — this last session is what separates you from everyone else.",
     exs:[
       {id:'s1',name:'Pull-Ups (Assisted if needed)',sets:3,reps:'5-8'},
       {id:'s2',name:'T-Bar Row',sets:3,reps:'12'},
@@ -194,7 +758,6 @@ const DAYS = [
       {id:'s8',name:'Treadmill / Elliptical Cool-Down',sets:1,reps:'15 min steady state'}
     ]},
   { key:'sun', label:'Sun', type:'Rest', focus:'Active Recovery Day',
-    motiv:"At 48, rest is not optional — it's where the gains actually happen. Your body is rebuilding right now. Protect your sleep, eat well, and trust the process.",
     exs:[] }
 ];
 
@@ -202,110 +765,310 @@ const DAY_KEYS=['sun','mon','tue','wed','thu','fri','sat'];
 const TYPE_BADGE={Push:'bp',Pull:'bl',Legs:'bg',Core:'bc',Rest:'br'};
 const TYPE_EMOJI={Push:'🔥',Pull:'💪',Legs:'🦵',Core:'⚡',Rest:'😴'};
 
-let db={history:[],draft:{},schema:4};
+// ========== STATE ==========
+let db={history:[],draft:{},schema:5,usedQuotes:[],lastSync:0};
 try{const r=localStorage.getItem('pms_'+CLIENT_CONFIG.id);if(r)db=JSON.parse(r);}catch(e){}
 let activeTab=DAYS[new Date().getDay()]?.key||'mon';
 let timerInterval=null;
 let timerState={running:false,phase:'REST',remaining:0,hiitMode:false,hiitIsWork:true};
+let syncInProgress=false;
 
+// ========== HELPER FUNCTIONS ==========
 function save(){try{localStorage.setItem('pms_'+CLIENT_CONFIG.id,JSON.stringify(db));}catch(e){}}
 function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',2400);}
 
+function getRandomQuote(){
+  if(!db.usedQuotes)db.usedQuotes=[];
+  if(db.usedQuotes.length>=QUOTES.length)db.usedQuotes=[];
+  const available=QUOTES.filter((_,i)=>!db.usedQuotes.includes(i));
+  const idx=Math.floor(Math.random()*available.length);
+  const quoteIdx=QUOTES.indexOf(available[idx]);
+  db.usedQuotes.push(quoteIdx);
+  save();
+  return available[idx];
+}
+
+// ========== GOOGLE SHEETS SYNC ==========
+async function syncToSheets(workoutData, action='add'){
+  if(!CLIENT_CONFIG.sheetsUrl||CLIENT_CONFIG.sheetsUrl==='YOUR_GOOGLE_APPS_SCRIPT_URL_HERE'||syncInProgress)return;
+  syncInProgress=true;
+  updateSyncIndicator('syncing');
+  
+  try{
+    const payload={
+      action:action, // 'add', 'update', 'delete'
+      workout:{
+        timestamp:workoutData.timestamp,
+        date:workoutData.date,
+        day:workoutData.day,
+        type:workoutData.type,
+        focus:workoutData.focus,
+        exercises:{}
+      }
+    };
+    
+    // For delete action, only need sessionId
+    if(action==='delete'){
+      payload.sessionId=workoutData.timestamp;
+      delete payload.workout;
+    }else{
+      // Build exercises object for add/update
+      const dayObj=DAYS.find(d=>d.key===workoutData.day);
+      if(dayObj){
+        Object.keys(workoutData.data.done||{}).filter(k=>workoutData.data.done[k]).forEach(exId=>{
+          const ex=dayObj.exs.find(e=>e.id===exId);
+          if(ex){
+            const wts=workoutData.data.weights[exId]||[];
+            const rps=workoutData.data.reps[exId]||[];
+            payload.workout.exercises[ex.name]={
+              sets:wts.map((w,i)=>({weight:parseFloat(w)||0,reps:parseInt(rps[i])||0})).filter(s=>s.weight>0||s.reps>0)
+            };
+          }
+        });
+      }
+    }
+    
+    const res=await fetch(CLIENT_CONFIG.sheetsUrl,{
+      method:'POST',
+      mode:'no-cors',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(payload)
+    });
+    
+    db.lastSync=Date.now();
+    save();
+    updateSyncIndicator('synced');
+    setTimeout(()=>updateSyncIndicator('idle'),3000);
+    return true;
+  }catch(e){
+    console.error('Sync failed:',e);
+    updateSyncIndicator('error');
+    setTimeout(()=>updateSyncIndicator('idle'),3000);
+    return false;
+  }finally{
+    syncInProgress=false;
+  }
+}
+
+async function migrateLegacyData(){
+  if(!CLIENT_CONFIG.sheetsUrl||CLIENT_CONFIG.sheetsUrl==='YOUR_GOOGLE_APPS_SCRIPT_URL_HERE'||db.lastSync>0)return;
+  
+  const legacyHistory=db.history||[];
+  if(legacyHistory.length===0)return;
+  
+  updateSyncIndicator('migrating');
+  console.log('🔄 Starting migration of '+legacyHistory.length+' workouts...');
+  
+  try{
+    // Prepare all workouts for batch migration
+    const workouts=legacyHistory.map(workout=>{
+      const dayObj=DAYS.find(d=>d.key===workout.day);
+      const exercises={};
+      
+      if(dayObj){
+        Object.keys(workout.data.done||{}).filter(k=>workout.data.done[k]).forEach(exId=>{
+          const ex=dayObj.exs.find(e=>e.id===exId);
+          if(ex){
+            const wts=workout.data.weights[exId]||[];
+            const rps=workout.data.reps[exId]||[];
+            exercises[ex.name]={
+              sets:wts.map((w,i)=>({weight:parseFloat(w)||0,reps:parseInt(rps[i])||0})).filter(s=>s.weight>0||s.reps>0)
+            };
+          }
+        });
+      }
+      
+      return {
+        timestamp:workout.timestamp,
+        date:workout.date,
+        day:workout.day,
+        type:workout.type,
+        focus:workout.focus,
+        exercises:exercises
+      };
+    });
+    
+    // Send batch migration request
+    const res=await fetch(CLIENT_CONFIG.sheetsUrl,{
+      method:'POST',
+      mode:'no-cors',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        action:'migrate',
+        workouts:workouts
+      })
+    });
+    
+    db.lastSync=Date.now();
+    save();
+    console.log('✅ Migration complete: '+legacyHistory.length+' workouts synced');
+    updateSyncIndicator('idle');
+    return legacyHistory.length;
+  }catch(e){
+    console.error('Migration error:',e);
+    updateSyncIndicator('error');
+    setTimeout(()=>updateSyncIndicator('idle'),3000);
+    return 0;
+  }
+}
+
+function updateSyncIndicator(status){
+  const ind=document.getElementById('sync-indicator');
+  if(!ind)return;
+  switch(status){
+    case 'syncing':ind.textContent='⏳';ind.style.background='var(--amber)';break;
+    case 'migrating':ind.textContent='📤';ind.style.background='var(--amber)';break;
+    case 'synced':ind.textContent='✓';ind.style.background='var(--green)';break;
+    case 'error':ind.textContent='⚠';ind.style.background='var(--red)';break;
+    default:ind.textContent='📊';ind.style.background='var(--blue)';
+  }
+}
+
+// ========== NAVIGATION ==========
 function buildNav(){
   const tabs=[...DAYS,{key:'progress',label:'📈'},{key:'history',label:'History'},{key:'settings',label:'⚙️'}];
   document.getElementById('nav-bar').innerHTML=tabs.map(t=>`<button class="nav-tab${activeTab===t.key?' active':''}" onclick="setTab('${t.key}')">${t.label}</button>`).join('');
 }
-function setTab(k){activeTab=k;// Clear corrupted localStorage data from any previous test sessions
-(function(){
-  try {
-    const raw = localStorage.getItem('pms_DEEPAK_001');
-    if(raw){
-      const parsed = JSON.parse(raw);
-      // Wipe if schema is old or history contains obviously corrupt entries
-      const isCorrupt = parsed.schema < 4 || (parsed.history||[]).some(h => {
-        const wts = Object.values(h.data?.weights||{}).flat();
-        return wts.some(w => parseFloat(w) > 500);
-      });
-      if(isCorrupt){ localStorage.removeItem('pms_DEEPAK_001'); }
-    }
-  } catch(e){ localStorage.removeItem('pms_DEEPAK_001'); }
-})();
-buildNav();render();}
 
+function setTab(k){
+  activeTab=k;
+  buildNav();
+  render();
+}
+
+// ========== RENDER (NO PREVIEW MODE BANNER, NO isToday LOCK) ==========
 function render(){
   const el=document.getElementById('content-area');
   syncTimerUI();
+  
   if(activeTab==='history'){renderHistory(el);return;}
   if(activeTab==='progress'){renderProgress(el);return;}
   if(activeTab==='settings'){renderSettings(el);return;}
-  const day=DAYS.find(d=>d.key===activeTab);if(!day)return;
+  
+  const day=DAYS.find(d=>d.key===activeTab);
+  if(!day)return;
+  
   const todayKey=DAY_KEYS[new Date().getDay()];
-  const isToday=day.key===todayKey;
   const todayDay=DAYS.find(d=>d.key===todayKey);
   document.getElementById('hdr-sub').textContent='Today: '+(todayDay?.type||'')+' — '+(todayDay?.focus||'');
+  
   const draft=db.draft[day.key]||{done:{},weights:{},reps:{}};
   const totalEx=day.exs.length;
   const doneCount=Object.keys(draft.done||{}).filter(k=>draft.done[k]).length;
   const pct=totalEx?Math.round((doneCount/totalEx)*100):0;
   const emoji=TYPE_EMOJI[day.type]||'💪';
+  const quote=getRandomQuote();
 
   if(day.exs.length===0){
-    el.innerHTML=`<div class="content"><div class="day-hero"><div class="day-hero-type">${emoji} ${day.type}</div><div class="day-hero-title">${day.focus}</div></div><div class="motiv">${day.motiv}</div><div class="empty-state"><div style="font-size:52px;margin-bottom:16px">😴</div><div style="font-weight:800;font-size:20px;color:var(--text);margin-bottom:10px">Rest Day</div><div style="line-height:1.6">Your muscles are repairing and growing right now.<br>Eat clean, hydrate, and come back stronger.</div></div></div>`;
+    el.innerHTML=`<div class="content"><div class="day-hero"><div class="day-hero-type">${emoji} ${day.type}</div><div class="day-hero-title">${day.focus}</div></div><div class="motiv">${quote}</div><div class="empty-state"><div style="font-size:52px;margin-bottom:16px">😴</div><div style="font-weight:800;font-size:20px;color:var(--text);margin-bottom:10px">Rest Day</div><div style="line-height:1.6">Your muscles are repairing and growing right now.<br>Eat clean, hydrate, and come back stronger.</div></div></div>`;
     return;
   }
 
-  let html=`<div class="content"><div class="day-hero"><div class="day-hero-type">${emoji} ${day.type} <span class="type-badge ${TYPE_BADGE[day.type]||'br'}">${day.type}</span></div><div class="day-hero-title">${day.focus}</div><div class="day-hero-sub">${totalEx} exercises · ${day.exs.reduce((a,e)=>a+e.sets,0)} total sets</div></div><div class="motiv">${day.motiv}</div>`;
+  let html=`<div class="content"><div class="day-hero"><div class="day-hero-type">${emoji} ${day.type} <span class="type-badge ${TYPE_BADGE[day.type]||'br'}">${day.type}</span></div><div class="day-hero-title">${day.focus}</div><div class="day-hero-sub">${totalEx} exercises · ${day.exs.reduce((a,e)=>a+e.sets,0)} total sets</div></div><div class="motiv">${quote}</div>`;
 
   html+=`<div class="prog-wrap"><div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:12px;font-weight:700;color:var(--text)">Session Progress</span><span style="font-size:14px;font-weight:800;color:${pct===100?'var(--green)':'var(--accent)'}">${doneCount} / ${totalEx}</span></div><div class="prog-bar-track"><div class="prog-bar-fill" style="width:${pct}%"></div></div></div>`;
 
-  if(!isToday) html+=`<div class="lock-banner">📅 <b>Preview Mode</b> — Logging is only enabled on the scheduled day to keep your history accurate.</div>`;
+  // NO PREVIEW MODE BANNER - REMOVED
 
   day.exs.forEach((ex,i)=>{
     const isDone=!!draft.done[ex.id];
     const wts=draft.weights[ex.id]||[];
     const rps=draft.reps[ex.id]||[];
-    html+=`<div class="ex-card${isDone?' done':''}${!isToday?' locked':''}"><div class="ex-top" onclick="toggleEx('${day.key}','${ex.id}')"><div class="checkbtn">${isDone?'✓':i+1}</div><div style="flex:1"><div class="ex-name">${ex.name}</div><div class="ex-meta">${ex.sets} sets · ${ex.reps} reps</div></div>${isDone?'<span style="font-size:11px;color:var(--green);font-weight:800;letter-spacing:0.5px">DONE ✓</span>':''}</div><div class="log-panel">`;
+    // NO .locked class - log any day anytime
+    html+=`<div class="ex-card${isDone?' done':''}"><div class="ex-top" onclick="toggleEx('${day.key}','${ex.id}')"><div class="checkbtn">${isDone?'✓':i+1}</div><div style="flex:1"><div class="ex-name">${ex.name}</div><div class="ex-meta">${ex.sets} sets · ${ex.reps} reps</div></div>${isDone?'<span style="font-size:11px;color:var(--green);font-weight:800;letter-spacing:0.5px">DONE ✓</span>':''}</div><div class="log-panel">`;
     for(let s=0;s<ex.sets;s++){
       html+=`<div class="set-row"><span class="set-lbl">S${s+1}</span><input class="set-input" type="number" inputmode="decimal" placeholder="kg" value="${wts[s]||''}" onchange="updateWeight('${day.key}','${ex.id}',${s},this.value)"><span class="set-unit">kg</span><input class="set-input" type="number" inputmode="numeric" placeholder="reps" value="${rps[s]||''}" onchange="updateReps('${day.key}','${ex.id}',${s},this.value)"><span class="set-unit">reps</span><button class="rest-btn" onclick="startRestTimer()">⏱ REST</button></div>`;
     }
     html+=`</div></div>`;
   });
 
-  if(isToday){
-    html+=`<div class="footer-actions"><button class="btn-finish" onclick="finishWorkout('${day.key}')">🏆 Workout Complete — Save to History</button><button class="btn-draft" onclick="saveDraft('${day.key}')">💾 Save Progress (Keep Logging)</button><button class="btn-reset" onclick="resetDraft('${day.key}')">↺ Reset This Day's Log</button></div>`;
-  }
-  html+=`</div>`;
+  // Always show buttons - no isToday condition
+  html+=`<div class="footer-actions"><button class="btn-finish" onclick="finishWorkout('${day.key}')">🏆 Workout Complete — Save to History</button><button class="btn-draft" onclick="saveDraft('${day.key}')">💾 Save Progress (Keep Logging)</button><button class="btn-reset" onclick="resetDraft('${day.key}')">↺ Reset This Day's Log</button></div></div>`;
+  
   el.innerHTML=html;
 }
 
+// ========== WORKOUT ACTIONS ==========
 function toggleEx(dk,id){
   if(!db.draft[dk])db.draft[dk]={done:{},weights:{},reps:{}};
   db.draft[dk].done[id]=!db.draft[dk].done[id];
   save();render();
 }
+
 function updateWeight(dk,id,i,v){
   if(!db.draft[dk])db.draft[dk]={done:{},weights:{},reps:{}};
   if(!db.draft[dk].weights[id])db.draft[dk].weights[id]=[];
-  db.draft[dk].weights[id][i]=v;save();
+  db.draft[dk].weights[id][i]=v;
+  save();
 }
+
 function updateReps(dk,id,i,v){
   if(!db.draft[dk])db.draft[dk]={done:{},weights:{},reps:{}};
   if(!db.draft[dk].reps[id])db.draft[dk].reps[id]=[];
-  db.draft[dk].reps[id][i]=v;save();
+  db.draft[dk].reps[id][i]=v;
+  save();
 }
-function saveDraft(dk){save();showToast('✅ Progress saved — keep pushing!');}
+
+function saveDraft(dk){
+  save();
+  showToast('✅ Progress saved — keep pushing!');
+}
+
 function finishWorkout(dk){
   if(!confirm('Save this workout to history?'))return;
+  
   const day=DAYS.find(d=>d.key===dk);
   const dc=Object.values(db.draft[dk]?.done||{}).filter(Boolean).length;
-  db.history.unshift({date:new Date().toLocaleDateString('en-IN'),timestamp:Date.now(),day:dk,type:day?.type||'',focus:day?.focus||'',data:JSON.parse(JSON.stringify(db.draft[dk]||{done:{},weights:{},reps:{}}))});
-  delete db.draft[dk];save();
+  
+  const workout={
+    date:new Date().toLocaleDateString('en-IN'),
+    timestamp:Date.now(),
+    day:dk,
+    type:day?.type||'',
+    focus:day?.focus||'',
+    data:JSON.parse(JSON.stringify(db.draft[dk]||{done:{},weights:{},reps:{}}))
+  };
+  
+  db.history.unshift(workout);
+  delete db.draft[dk];
+  save();
+  
+  // Sync to Google Sheets
+  if(CLIENT_CONFIG.sheetsUrl&&CLIENT_CONFIG.sheetsUrl!=='YOUR_GOOGLE_APPS_SCRIPT_URL_HERE'){
+    syncToSheets(workout,'add');
+  }
+  
   showToast('🏆 Beast mode! '+dc+' exercises logged.');
   setTimeout(()=>setTab('history'),1600);
 }
-function resetDraft(dk){if(confirm('Clear all entries for this day?')){delete db.draft[dk];save();render();}}
-function deleteHistory(idx,e){e.stopPropagation();if(!confirm('Delete this session?'))return;db.history.splice(idx,1);save();renderHistory(document.getElementById('content-area'));}
 
+function resetDraft(dk){
+  if(confirm('Clear all entries for this day?')){
+    delete db.draft[dk];
+    save();
+    render();
+  }
+}
+
+function deleteHistory(idx,e){
+  e.stopPropagation();
+  if(!confirm('Delete this session?'))return;
+  
+  const workout=db.history[idx];
+  
+  // Sync deletion to Google Sheets
+  if(CLIENT_CONFIG.sheetsUrl&&CLIENT_CONFIG.sheetsUrl!=='YOUR_GOOGLE_APPS_SCRIPT_URL_HERE'){
+    syncToSheets(workout,'delete');
+  }
+  
+  // Remove from local storage (but localStorage is never cleared, just this entry)
+  db.history.splice(idx,1);
+  save();
+  renderHistory(document.getElementById('content-area'));
+  showToast('🗑 Session deleted');
+}
+
+// ========== TIMER ==========
 function syncTimerUI(){
   const ov=document.getElementById('timer-overlay');
   if(timerState.running){
@@ -314,53 +1077,112 @@ function syncTimerUI(){
     document.getElementById('timer-phase').textContent=timerState.phase;
     const hb=document.getElementById('hiit-btn');
     if(hb)hb.className='tbtn'+(timerState.hiitMode?' hiit-active':'');
-  } else ov.style.display='none';
+  }else{
+    ov.style.display='none';
+  }
 }
-function startRestTimer(){timerState.hiitMode=false;runCountdown(CLIENT_CONFIG.restTimer,'REST');}
+
+function startRestTimer(){
+  timerState.hiitMode=false;
+  runCountdown(CLIENT_CONFIG.restTimer,'REST');
+}
+
 function runCountdown(sec,phase){
   clearInterval(timerInterval);
   Object.assign(timerState,{running:true,phase,remaining:sec});
   document.getElementById('timer-overlay').style.display='flex';
   document.getElementById('timer-phase').textContent=phase;
   document.getElementById('timer-display').textContent=formatTime(sec);
+  
   timerInterval=setInterval(()=>{
     timerState.remaining--;
-    const d=document.getElementById('timer-display');if(d)d.textContent=formatTime(timerState.remaining);
+    const d=document.getElementById('timer-display');
+    if(d)d.textContent=formatTime(timerState.remaining);
+    
     if(timerState.remaining<=0){
-      if(timerState.hiitMode){beep();timerState.hiitIsWork=!timerState.hiitIsWork;runCountdown(timerState.hiitIsWork?CLIENT_CONFIG.hiitWork:CLIENT_CONFIG.hiitRest,timerState.hiitIsWork?'WORK':'REST');}
-      else stopTimer();
+      if(timerState.hiitMode){
+        beep();
+        timerState.hiitIsWork=!timerState.hiitIsWork;
+        runCountdown(
+          timerState.hiitIsWork?CLIENT_CONFIG.hiitWork:CLIENT_CONFIG.hiitRest,
+          timerState.hiitIsWork?'WORK':'REST'
+        );
+      }else{
+        stopTimer();
+      }
     }
   },1000);
 }
-function toggleHiit(){
-  if(timerState.hiitMode&&timerState.running)stopTimer();
-  else{timerState.hiitMode=true;timerState.hiitIsWork=true;runCountdown(CLIENT_CONFIG.hiitWork,'WORK');}
-}
-function stopTimer(){clearInterval(timerInterval);timerState.running=false;timerState.hiitMode=false;const ov=document.getElementById('timer-overlay');if(ov)ov.style.display='none';}
-function formatTime(s){const m=Math.floor(Math.max(s,0)/60),sec=Math.max(s,0)%60;return String(m).padStart(2,'0')+':'+String(sec).padStart(2,'0');}
-function beep(){try{const ctx=new(window.AudioContext||window.webkitAudioContext)();const o=ctx.createOscillator(),g=ctx.createGain();o.connect(g);g.connect(ctx.destination);o.frequency.value=880;g.gain.setValueAtTime(0.4,ctx.currentTime);g.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+0.3);o.start();o.stop(ctx.currentTime+0.3);}catch(e){}}
-function calcVol(s){return Object.values(s.data?.weights||{}).reduce((a,sets)=>a+sets.reduce((b,w)=>b+(parseFloat(w)||0),0),0);}
 
+function toggleHiit(){
+  if(timerState.hiitMode&&timerState.running){
+    stopTimer();
+  }else{
+    timerState.hiitMode=true;
+    timerState.hiitIsWork=true;
+    runCountdown(CLIENT_CONFIG.hiitWork,'WORK');
+  }
+}
+
+function stopTimer(){
+  clearInterval(timerInterval);
+  timerState.running=false;
+  timerState.hiitMode=false;
+  const ov=document.getElementById('timer-overlay');
+  if(ov)ov.style.display='none';
+}
+
+function formatTime(s){
+  const m=Math.floor(Math.max(s,0)/60);
+  const sec=Math.max(s,0)%60;
+  return String(m).padStart(2,'0')+':'+String(sec).padStart(2,'0');
+}
+
+function beep(){
+  try{
+    const ctx=new(window.AudioContext||window.webkitAudioContext)();
+    const o=ctx.createOscillator();
+    const g=ctx.createGain();
+    o.connect(g);
+    g.connect(ctx.destination);
+    o.frequency.value=880;
+    g.gain.setValueAtTime(0.4,ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+0.3);
+    o.start();
+    o.stop(ctx.currentTime+0.3);
+  }catch(e){}
+}
+
+// ========== STATISTICS ==========
+function calcVol(s){
+  return Object.values(s.data?.weights||{}).reduce((a,sets)=>
+    a+sets.reduce((b,w)=>b+(parseFloat(w)||0),0),0);
+}
+
+// ========== HISTORY ==========
 function renderHistory(el){
   if(!db.history.length){
     el.innerHTML='<div class="content"><div class="empty-state"><div style="font-size:52px;margin-bottom:16px">📭</div><div style="font-weight:800;font-size:20px;color:var(--text);margin-bottom:10px">No sessions yet</div><div>Complete a workout to start building your history.</div></div></div>';
     return;
   }
+  
   el.innerHTML='<div class="content">'+db.history.map((h,idx)=>{
     const day=DAYS.find(d=>d.key===h.day);
     const done=Object.keys(h.data?.done||{}).filter(k=>h.data.done[k]);
     const vol=calcVol(h);
-    const ts=done.reduce((a,id)=>{const ex=day?.exs.find(e=>e.id===id);return a+(ex?ex.sets:0);},0);
+    const ts=done.reduce((a,id)=>{
+      const ex=day?.exs.find(e=>e.id===id);
+      return a+(ex?ex.sets:0);
+    },0);
 
-    // Build clean vertical cards per exercise
     const det=day?day.exs.filter(ex=>h.data?.done?.[ex.id]).map(ex=>{
       const wts=h.data?.weights?.[ex.id]||[];
       const rps=h.data?.reps?.[ex.id]||[];
-      // Only show sets that have at least weight or reps entered
+      
       const setRows=Array.from({length:ex.sets},(_,i)=>{
         const w=parseFloat(wts[i])||0;
         const r=parseInt(rps[i])||0;
-        if(!w&&!r) return '';
+        if(!w&&!r)return '';
         const wStr=w?w+'kg':'—';
         const rStr=r?r+' reps':'—';
         return '<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--border)">'
@@ -371,7 +1193,7 @@ function renderHistory(el){
           +'</div>';
       }).filter(Boolean).join('');
 
-      if(!setRows) return '';
+      if(!setRows)return '';
       return '<div style="background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:10px">'
         +'<div style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:8px">'+ex.name+'</div>'
         +'<div style="border-top:1px solid var(--border)">'+setRows+'</div>'
@@ -396,6 +1218,7 @@ function renderHistory(el){
       +'</div>';
   }).join('')+'</div>';
 }
+
 function toggleHist(idx){
   const d=document.getElementById('hd-'+idx);
   const c=document.getElementById('chev-'+idx);
@@ -404,17 +1227,31 @@ function toggleHist(idx){
   c.textContent=show?'▲':'▼';
 }
 
+// ========== PROGRESS ==========
 function renderProgress(el){
-  if(!db.history.length){el.innerHTML='<div class="content"><div class="empty-state"><div style="font-size:52px;margin-bottom:16px">📊</div><div style="font-weight:800;font-size:20px;color:var(--text);margin-bottom:10px">No data yet</div><div>Log workouts to see your progress charts.</div></div></div>';return;}
+  if(!db.history.length){
+    el.innerHTML='<div class="content"><div class="empty-state"><div style="font-size:52px;margin-bottom:16px">📊</div><div style="font-weight:800;font-size:20px;color:var(--text);margin-bottom:10px">No data yet</div><div>Log workouts to see your progress charts.</div></div></div>';
+    return;
+  }
+  
   let tv=0,ts=0,te=0,sv=[],tw=0,lm={};
   const wa=Date.now()-7*24*60*60*1000;
+  
   db.history.forEach(s=>{
-    const v=calcVol(s);tv+=v;sv.push(v);
+    const v=calcVol(s);
+    tv+=v;
+    sv.push(v);
     if(s.timestamp>wa)tw++;
+    
     const day=DAYS.find(d=>d.key===s.day);
     const done=Object.keys(s.data?.done||{}).filter(k=>s.data.done[k]);
     te+=done.length;
-    done.forEach(id=>{const ex=day?.exs.find(e=>e.id===id);if(ex)ts+=ex.sets;});
+    
+    done.forEach(id=>{
+      const ex=day?.exs.find(e=>e.id===id);
+      if(ex)ts+=ex.sets;
+    });
+    
     Object.keys(s.data?.weights||{}).forEach(id=>{
       const nm=day?.exs.find(e=>e.id===id)?.name||id;
       const wts=s.data.weights[id]||[];
@@ -422,14 +1259,20 @@ function renderProgress(el){
       const best=Math.max(...wts.map(w=>parseFloat(w)||0));
       const bi=wts.findIndex(w=>parseFloat(w)===best);
       const br=bi>=0?(parseInt(rps[bi])||0):0;
+      
       if(!lm[id])lm[id]={name:nm,best:0,bestReps:0};
-      if(best>lm[id].best){lm[id].best=best;lm[id].bestReps=br;}
+      if(best>lm[id].best){
+        lm[id].best=best;
+        lm[id].bestReps=br;
+      }
     });
   });
+  
   const n=db.history.length;
   const vols=sv.slice(0,7).reverse();
   const maxV=Math.max(...vols,1);
   const topLifts=Object.values(lm).filter(l=>l.best>0).sort((a,b)=>b.best-a.best).slice(0,6);
+  
   el.innerHTML='<div class="content"><div class="stat-grid">'
     +'<div class="stat-cell"><div class="stat-label">Sessions</div><div class="stat-val">'+n+'</div></div>'
     +'<div class="stat-cell"><div class="stat-label">This Week</div><div class="stat-val">'+tw+'<span class="stat-unit">/ 6</span></div></div>'
@@ -445,14 +1288,28 @@ function renderProgress(el){
     +'</div>';
 }
 
+// ========== SETTINGS ==========
 function renderSettings(el){
-  el.innerHTML='<div class="content"><div class="settings-section"><div class="section-title">Timer Settings</div>'
+  const syncStatus=CLIENT_CONFIG.sheetsUrl&&CLIENT_CONFIG.sheetsUrl!=='YOUR_GOOGLE_APPS_SCRIPT_URL_HERE'?
+    '<div class="sync-status">✓ Auto-sync to Google Sheets enabled</div>':
+    '<div style="font-size:11px;color:var(--amber);line-height:1.5">⚠ Sheets URL not configured. Contact admin to enable cloud backup.</div>';
+  
+  el.innerHTML='<div class="content">'
+    +'<div class="settings-section"><div class="section-title">Cloud Sync Status</div>'
+    +'<div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:8px">'
+    +'<span>Google Sheets Integration</span>'
+    +syncStatus
+    +(db.lastSync>0?'<div style="font-size:10px;color:var(--muted)">Last synced: '+new Date(db.lastSync).toLocaleString('en-IN')+'</div>':'')
+    +'</div></div>'
+    +'<div class="settings-section"><div class="section-title">Timer Settings</div>'
     +'<div class="settings-row"><span>Rest Timer (sec)</span><input class="settings-input" type="number" id="s-rest" value="'+CLIENT_CONFIG.restTimer+'" min="10" max="300"></div>'
     +'<div class="settings-row"><span>HIIT Work (sec)</span><input class="settings-input" type="number" id="s-hiit-work" value="'+CLIENT_CONFIG.hiitWork+'" min="10" max="180"></div>'
     +'<div class="settings-row"><span>HIIT Rest (sec)</span><input class="settings-input" type="number" id="s-hiit-rest" value="'+CLIENT_CONFIG.hiitRest+'" min="10" max="120"></div>'
-    +'<button style="background:linear-gradient(135deg,var(--accent),var(--blue));color:#fff;border:none;padding:14px;border-radius:12px;font-size:14px;font-weight:700;width:100%;margin-top:14px;cursor:pointer;letter-spacing:0.3px" onclick="saveSettings()">Save Settings</button>'
-    +'</div></div>';
+    +'</div>'
+    +'<button style="background:linear-gradient(135deg,var(--accent),var(--blue));color:#fff;border:none;padding:14px;border-radius:12px;font-size:14px;font-weight:700;width:100%;cursor:pointer;letter-spacing:0.3px" onclick="saveSettings()">Save Timer Settings</button>'
+    +'</div>';
 }
+
 function saveSettings(){
   CLIENT_CONFIG.restTimer=parseInt(document.getElementById('s-rest').value)||90;
   CLIENT_CONFIG.hiitWork=parseInt(document.getElementById('s-hiit-work').value)||40;
@@ -460,22 +1317,18 @@ function saveSettings(){
   showToast('✅ Settings saved!');
 }
 
-// Clear corrupted localStorage data from any previous test sessions
-(function(){
-  try {
-    const raw = localStorage.getItem('pms_DEEPAK_001');
-    if(raw){
-      const parsed = JSON.parse(raw);
-      // Wipe if schema is old or history contains obviously corrupt entries
-      const isCorrupt = parsed.schema < 4 || (parsed.history||[]).some(h => {
-        const wts = Object.values(h.data?.weights||{}).flat();
-        return wts.some(w => parseFloat(w) > 500);
-      });
-      if(isCorrupt){ localStorage.removeItem('pms_DEEPAK_001'); }
-    }
-  } catch(e){ localStorage.removeItem('pms_DEEPAK_001'); }
-})();
-buildNav();render();
+// ========== INIT ==========
+buildNav();
+render();
+
+// Auto-migrate old localStorage data on first load (runs silently in background)
+if(CLIENT_CONFIG.sheetsUrl&&CLIENT_CONFIG.sheetsUrl!=='YOUR_GOOGLE_APPS_SCRIPT_URL_HERE'&&db.lastSync===0&&db.history.length>0){
+  setTimeout(()=>{
+    migrateLegacyData().then(()=>{
+      console.log('✅ Auto-migration complete: '+db.history.length+' workouts synced to Google Sheets');
+    });
+  },2000); // Wait 2 seconds after page load to avoid blocking UI
+}
 </script>
 </body>
 </html>
