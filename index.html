@@ -93,7 +93,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 <div class="app">
   <div class="hdr">
     <div>
-      <div class="hdr-name" id="hdr-name">Deepak <span class="vbadge">V3</span><span class="sync-badge" id="sync-indicator">📊</span></div>
+      <div class="hdr-name" id="hdr-name">Deepak <span class="vbadge">V3</span></div>
       <div class="hdr-sub" id="hdr-sub"></div>
     </div>
     <button class="gear-btn" onclick="setTab('settings')">⚙️</button>
@@ -851,77 +851,80 @@ async function syncToSheets(workoutData, action='add'){
 }
 
 async function migrateLegacyData(){
-  if(!CLIENT_CONFIG.sheetsUrl||CLIENT_CONFIG.sheetsUrl==='YOUR_GOOGLE_APPS_SCRIPT_URL_HERE'||db.lastSync>0)return;
+  const storedDb = JSON.parse(localStorage.getItem('pms_'+CLIENT_CONFIG.id) || '{}');
   
-  const legacyHistory=db.history||[];
-  if(legacyHistory.length===0)return;
+  if(!CLIENT_CONFIG.sheetsUrl || CLIENT_CONFIG.sheetsUrl==='YOUR_GOOGLE_APPS_SCRIPT_URL_HERE') {
+    return 0;
+  }
+  
+  if(storedDb.lastSync && storedDb.lastSync > 0) {
+    return 0;
+  }
+  
+  const legacyHistory = storedDb.history || [];
+  if(legacyHistory.length === 0) {
+    return 0;
+  }
   
   updateSyncIndicator('migrating');
-  console.log('🔄 Starting migration of '+legacyHistory.length+' workouts...');
   
   try{
-    // Prepare all workouts for batch migration
-    const workouts=legacyHistory.map(workout=>{
-      const dayObj=DAYS.find(d=>d.key===workout.day);
-      const exercises={};
+    const workouts = legacyHistory.map(workout => {
+      const dayObj = DAYS.find(d => d.key === workout.day);
+      const exercises = {};
       
       if(dayObj){
-        Object.keys(workout.data.done||{}).filter(k=>workout.data.done[k]).forEach(exId=>{
-          const ex=dayObj.exs.find(e=>e.id===exId);
+        Object.keys(workout.data.done || {}).filter(k => workout.data.done[k]).forEach(exId => {
+          const ex = dayObj.exs.find(e => e.id === exId);
           if(ex){
-            const wts=workout.data.weights[exId]||[];
-            const rps=workout.data.reps[exId]||[];
-            exercises[ex.name]={
-              sets:wts.map((w,i)=>({weight:parseFloat(w)||0,reps:parseInt(rps[i])||0})).filter(s=>s.weight>0||s.reps>0)
+            const wts = workout.data.weights[exId] || [];
+            const rps = workout.data.reps[exId] || [];
+            exercises[ex.name] = {
+              sets: wts.map((w,i) => ({
+                weight: parseFloat(w) || 0,
+                reps: parseInt(rps[i]) || 0
+              })).filter(s => s.weight > 0 || s.reps > 0)
             };
           }
         });
       }
       
       return {
-        timestamp:workout.timestamp,
-        date:workout.date,
-        day:workout.day,
-        type:workout.type,
-        focus:workout.focus,
-        exercises:exercises
+        timestamp: workout.timestamp,
+        date: workout.date,
+        day: workout.day,
+        type: workout.type,
+        focus: workout.focus,
+        exercises: exercises
       };
     });
     
-    // Send batch migration request
-    const res=await fetch(CLIENT_CONFIG.sheetsUrl,{
-      method:'POST',
-      mode:'no-cors',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({
-        action:'migrate',
-        workouts:workouts
+    await fetch(CLIENT_CONFIG.sheetsUrl, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        action: 'migrate',
+        workouts: workouts
       })
     });
     
-    db.lastSync=Date.now();
-    save();
-    console.log('✅ Migration complete: '+legacyHistory.length+' workouts synced');
-    updateSyncIndicator('idle');
+    const finalDb = JSON.parse(localStorage.getItem('pms_'+CLIENT_CONFIG.id) || '{}');
+    finalDb.lastSync = Date.now();
+    localStorage.setItem('pms_'+CLIENT_CONFIG.id, JSON.stringify(finalDb));
+    
+    updateSyncIndicator('synced');
+    setTimeout(() => updateSyncIndicator('idle'), 3000);
     return legacyHistory.length;
-  }catch(e){
-    console.error('Migration error:',e);
+  } catch(e) {
     updateSyncIndicator('error');
-    setTimeout(()=>updateSyncIndicator('idle'),3000);
-    return 0;
+    setTimeout(() => updateSyncIndicator('idle'), 3000);
+    throw e;
   }
 }
 
 function updateSyncIndicator(status){
-  const ind=document.getElementById('sync-indicator');
-  if(!ind)return;
-  switch(status){
-    case 'syncing':ind.textContent='⏳';ind.style.background='var(--amber)';break;
-    case 'migrating':ind.textContent='📤';ind.style.background='var(--amber)';break;
-    case 'synced':ind.textContent='✓';ind.style.background='var(--green)';break;
-    case 'error':ind.textContent='⚠';ind.style.background='var(--red)';break;
-    default:ind.textContent='📊';ind.style.background='var(--blue)';
-  }
+  // Completely silent - no visual feedback
 }
 
 // ========== NAVIGATION ==========
@@ -1321,14 +1324,27 @@ function saveSettings(){
 buildNav();
 render();
 
-// Auto-migrate old localStorage data on first load (runs silently in background)
-if(CLIENT_CONFIG.sheetsUrl&&CLIENT_CONFIG.sheetsUrl!=='YOUR_GOOGLE_APPS_SCRIPT_URL_HERE'&&db.lastSync===0&&db.history.length>0){
-  setTimeout(()=>{
-    migrateLegacyData().then(()=>{
-      console.log('✅ Auto-migration complete: '+db.history.length+' workouts synced to Google Sheets');
-    });
-  },2000); // Wait 2 seconds after page load to avoid blocking UI
-}
+// SILENT AUTO-MIGRATION - Runs completely invisibly
+(function autoMigrate() {
+  const check = () => {
+    try {
+      const db = JSON.parse(localStorage.getItem('pms_DEEPAK_001') || '{}');
+      const hasHistory = db.history && db.history.length > 0;
+      const notSynced = !db.lastSync || db.lastSync === 0;
+      const hasUrl = CLIENT_CONFIG.sheetsUrl && CLIENT_CONFIG.sheetsUrl !== 'YOUR_GOOGLE_APPS_SCRIPT_URL_HERE';
+      
+      if (hasHistory && notSynced && hasUrl) {
+        migrateLegacyData().catch(() => {
+          setTimeout(check, 5000);
+        });
+      }
+    } catch(e) {}
+  };
+  
+  setTimeout(check, 1000);
+  setTimeout(check, 3000);
+  setTimeout(check, 10000);
+})();
 </script>
 </body>
 </html>
